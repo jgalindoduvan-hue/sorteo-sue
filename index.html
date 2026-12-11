@@ -1,0 +1,749 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#100719">
+<title>SUE · Sorteos</title>
+
+<style>
+:root{
+  --pink:#ff65d5;
+  --pink2:#ffb6ed;
+  --violet:#a86aff;
+  --deep:#160b22;
+
+  /* Posiciones ajustables sobre el vídeo */
+  --board-left:20%;
+  --board-top:48%;
+  --board-width:60%;
+  --board-height:29%;
+
+  --sue-left:37%;
+  --sue-top:77%;
+  --sue-width:26%;
+  --sue-height:15%;
+}
+
+*{box-sizing:border-box}
+
+html,body{
+  margin:0;
+  min-height:100%;
+  background:#09050f;
+  color:#fff;
+  font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;
+}
+
+body{
+  display:grid;
+  place-items:center;
+  min-height:100svh;
+  overflow:hidden;
+}
+
+.stage-wrap{
+  width:min(100vw,calc(100svh * 1.5));
+  padding:0;
+}
+
+.stage{
+  position:relative;
+  width:100%;
+  aspect-ratio:3/2;
+  overflow:hidden;
+  background:#100719;
+  isolation:isolate;
+}
+
+#backgroundVideo{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:fill;
+  display:block;
+  z-index:0;
+  background:#100719;
+}
+
+/* Cartel superpuesto */
+.board-overlay{
+  position:absolute;
+  z-index:2;
+  left:var(--board-left);
+  top:var(--board-top);
+  width:var(--board-width);
+  height:var(--board-height);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  pointer-events:none;
+  overflow:hidden;
+}
+
+.board-content{
+  width:100%;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:2% 4%;
+  color:#76235f;
+  text-shadow:0 1px 0 #fff,0 0 12px rgba(255,255,255,.55);
+}
+
+.status{
+  font-size:clamp(10px,1.3vw,19px);
+  font-weight:700;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:#a04b91;
+}
+
+.roulette-name{
+  font-family:Georgia,serif;
+  font-weight:800;
+  font-size:clamp(22px,4.2vw,64px);
+  line-height:1.06;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  color:#8b267a;
+  text-shadow:0 2px 0 #fff,0 0 16px rgba(255,255,255,.9),0 0 24px rgba(255,90,211,.45);
+}
+
+.winner-label{
+  font-size:clamp(9px,1.2vw,17px);
+  font-weight:800;
+  letter-spacing:.18em;
+  color:#a33d91;
+  margin-bottom:.35em;
+}
+
+.winner-name{
+  font-family:Georgia,serif;
+  font-weight:900;
+  font-size:clamp(25px,5vw,76px);
+  line-height:1.02;
+  color:#9b237e;
+  text-shadow:0 2px 0 white,0 0 12px white,0 0 25px #ff8be2;
+  overflow-wrap:anywhere;
+}
+
+.board-stack{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:.25em;
+  width:100%;
+}
+
+/* Zona invisible sobre SUE */
+.sue-hotspot{
+  position:absolute;
+  z-index:5;
+  left:var(--sue-left);
+  top:var(--sue-top);
+  width:var(--sue-width);
+  height:var(--sue-height);
+  border:0;
+  background:transparent;
+  cursor:pointer;
+  border-radius:50%;
+  padding:0;
+  outline:none;
+  -webkit-tap-highlight-color:transparent;
+}
+
+.sue-hotspot:focus-visible{
+  outline:2px dashed rgba(255,255,255,.8);
+  outline-offset:3px;
+}
+
+.sue-hotspot:disabled{
+  cursor:wait;
+}
+
+/* Controles discretos */
+.controls{
+  position:absolute;
+  z-index:6;
+  right:1.2%;
+  top:1.5%;
+  display:flex;
+  gap:7px;
+  opacity:.22;
+  transition:opacity .2s;
+}
+
+.stage:hover .controls,
+.controls:focus-within{
+  opacity:1;
+}
+
+.small-btn{
+  border:1px solid rgba(255,255,255,.3);
+  background:rgba(15,5,25,.72);
+  color:#fff;
+  border-radius:999px;
+  padding:7px 10px;
+  font-size:12px;
+  cursor:pointer;
+  backdrop-filter:blur(8px);
+}
+
+.small-btn:hover{
+  background:rgba(120,40,130,.85);
+}
+
+/* Estado de Firebase */
+.connection{
+  position:absolute;
+  z-index:6;
+  left:1.2%;
+  top:1.5%;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 10px;
+  border-radius:999px;
+  background:rgba(15,5,25,.65);
+  font-size:11px;
+  color:#f8dff6;
+  backdrop-filter:blur(8px);
+  pointer-events:none;
+}
+
+.dot{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#e5a84c;
+  box-shadow:0 0 8px currentColor;
+}
+
+.dot.ok{background:#57e6a1}
+.dot.err{background:#ff657c}
+
+/* Configuración */
+.settings{
+  position:fixed;
+  z-index:20;
+  inset:0;
+  background:rgba(5,2,10,.78);
+  display:none;
+  place-items:center;
+  padding:18px;
+}
+
+.settings.open{display:grid}
+
+.panel{
+  width:min(480px,100%);
+  background:#1b1025;
+  border:1px solid rgba(255,130,230,.35);
+  border-radius:18px;
+  padding:20px;
+  box-shadow:0 20px 70px #0009;
+}
+
+.panel h2{
+  margin:0 0 8px;
+  color:#ffb2eb;
+  font-size:20px;
+}
+
+.panel p{
+  font-size:13px;
+  color:#d8c6df;
+  line-height:1.5;
+}
+
+.panel label{
+  display:block;
+  font-size:12px;
+  color:#f4d8ef;
+  margin:13px 0 5px;
+}
+
+.panel input{
+  width:100%;
+  padding:11px 12px;
+  border-radius:10px;
+  border:1px solid #68436f;
+  background:#100918;
+  color:#fff;
+  font:inherit;
+  font-size:13px;
+}
+
+.panel-actions{
+  display:flex;
+  gap:8px;
+  justify-content:flex-end;
+  margin-top:18px;
+}
+
+.primary{
+  border:0;
+  border-radius:999px;
+  background:linear-gradient(100deg,#d94bb7,#8f55e8);
+  color:#fff;
+  font-weight:800;
+  padding:10px 16px;
+  cursor:pointer;
+}
+
+.secondary{
+  border:1px solid #76517b;
+  border-radius:999px;
+  background:transparent;
+  color:#fff;
+  padding:10px 16px;
+  cursor:pointer;
+}
+
+.notice{
+  font-size:11px!important;
+  color:#c7afd0!important;
+}
+
+@media(max-width:600px){
+  .stage-wrap{width:100vw}
+  .controls{opacity:.9}
+  .connection{font-size:9px;padding:5px 7px}
+  .small-btn{font-size:10px;padding:6px 8px}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .roulette-name,.winner-name{transition:none}
+}
+</style>
+</head>
+
+<body>
+
+<main class="stage-wrap">
+<section class="stage" id="stage" aria-label="Escenario del sorteo SUE">
+
+  <!-- VÍDEO CONTINUO -->
+  <video id="backgroundVideo" autoplay muted loop playsinline preload="auto">
+    <source src="https://raw.githubusercontent.com/jgalindoduvan-hue/sorteo-sue/main/8seg.mp4" type="video/mp4">
+    Tu navegador no puede reproducir este vídeo.
+  </video>
+
+  <!-- CONEXIÓN FIREBASE -->
+  <div class="connection" aria-live="polite">
+    <span class="dot" id="connectionDot"></span>
+    <span id="connectionText">Conectando con Firebase…</span>
+  </div>
+
+  <!-- CARTEL SUPERPUESTO -->
+  <div class="board-overlay" aria-live="polite" aria-atomic="true">
+    <div class="board-content" id="boardContent">
+      <div class="status" id="boardStatus">
+        Preparando sorteo
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTÓN INVISIBLE SUE -->
+  <button
+    class="sue-hotspot"
+    id="sueHotspot"
+    type="button"
+    aria-label="Iniciar sorteo"
+    title="Iniciar sorteo">
+  </button>
+
+  <!-- CONTROLES -->
+  <div class="controls">
+    <button class="small-btn" id="soundButton" type="button">
+      Activar sonido
+    </button>
+
+    <button class="small-btn" id="settingsButton" type="button">
+      ⚙
+    </button>
+  </div>
+
+</section>
+</main>
+
+<!-- CONFIGURACIÓN FIREBASE -->
+<div class="settings" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="panel">
+
+    <h2 id="settingsTitle">Conexión del sorteo</h2>
+
+    <p>
+      La página escucha los participantes que Valentina Browser guarda en Firebase Realtime Database.
+    </p>
+
+    <label for="dbUrl">URL de Firebase Realtime Database</label>
+    <input
+      id="dbUrl"
+      value="https://valentina-music-default-rtdb.firebaseio.com"
+      autocomplete="off">
+
+    <label for="dbPath">Ruta de participantes</label>
+    <input
+      id="dbPath"
+      value="rooms/main/raffle/current"
+      autocomplete="off">
+
+    <label for="authToken">Token de autenticación (solo si las reglas lo requieren)</label>
+    <input
+      id="authToken"
+      type="password"
+      placeholder="Déjalo vacío si la lectura es pública"
+      autocomplete="off">
+
+    <p class="notice">
+      El token solo se mantiene en esta pestaña y no se guarda. No lo compartas ni lo publiques. Si Firebase responde PERMISSION_DENIED, la página necesita el mismo método de autenticación que usa Valentina Browser.
+    </p>
+
+    <div class="panel-actions">
+      <button class="secondary" id="closeSettings" type="button">
+        Cerrar
+      </button>
+
+      <button class="primary" id="saveSettings" type="button">
+        Conectar
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const DEFAULT_DB =
+    'https://valentina-music-default-rtdb.firebaseio.com';
+
+  const DEFAULT_PATH =
+    'rooms/main/raffle/current';
+
+  const POLL_MS = 2500;
+  const DRAW_MS = 6500;
+
+  const $ = id => document.getElementById(id);
+
+  const video = $('backgroundVideo');
+  const board = $('boardContent');
+  const hotspot = $('sueHotspot');
+  const dot = $('connectionDot');
+  const connectionText = $('connectionText');
+
+  let dbUrl = DEFAULT_DB;
+  let dbPath = DEFAULT_PATH;
+  let authToken = '';
+
+  let participants = [];
+  let pollTimer = null;
+  let drawing = false;
+  let lastPayload = null;
+
+  // Mantener el vídeo reproduciéndose.
+  const keepVideoPlaying = () => {
+    if (video.paused) video.play().catch(() => {});
+  };
+
+  video.addEventListener('pause', () => {
+    if (!document.hidden) keepVideoPlaying();
+  });
+
+  video.addEventListener('ended', () => {
+    video.currentTime = 0;
+    keepVideoPlaying();
+  });
+
+  window.addEventListener('pageshow', keepVideoPlaying);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) keepVideoPlaying();
+  });
+
+  video.play().catch(() => {});
+
+  // Estado de conexión.
+  function setConnection(state, message) {
+    dot.className =
+      'dot' +
+      (state === 'ok' ? ' ok' :
+       state === 'err' ? ' err' : '');
+
+    connectionText.textContent = message;
+  }
+
+  // Leer nombres de Firebase.
+  function normalizeParticipants(payload) {
+    let raw = payload && payload.participants;
+
+    if (!raw && Array.isArray(payload)) {
+      raw = payload;
+    }
+
+    if (!raw && payload && typeof payload === 'object') {
+      raw = Object.values(payload).filter(
+        x => x && typeof x === 'object'
+      );
+    }
+
+    if (!Array.isArray(raw)) return [];
+
+    const seen = new Set();
+
+    return raw.map(item => {
+      if (typeof item === 'string') {
+        return {
+          name: item.trim(),
+          key: item.trim().toLowerCase()
+        };
+      }
+
+      const name = String(
+        item?.name ||
+        item?.username ||
+        item?.displayName ||
+        ''
+      ).trim();
+
+      const key = String(
+        item?.username || name
+      ).trim().toLowerCase();
+
+      return {name, key};
+
+    }).filter(p =>
+      p.name &&
+      p.key &&
+      (seen.has(p.key) ? false : (seen.add(p.key), true))
+    );
+  }
+
+  function endpoint() {
+    const clean = dbPath.replace(/^\/+|\/+$/g, '');
+
+    let url =
+      dbUrl.replace(/\/+$/,'') +
+      '/' + clean + '.json';
+
+    if (authToken) {
+      url += '?auth=' + encodeURIComponent(authToken);
+    }
+
+    return url;
+  }
+
+  async function fetchParticipants() {
+    try {
+      const response = await fetch(endpoint(), {
+        cache: 'no-store'
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(
+          'PERMISSION_DENIED: Firebase no permite leer esta ruta.'
+        );
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          'Firebase respondió HTTP ' + response.status
+        );
+      }
+
+      const payload = await response.json();
+
+      lastPayload = payload;
+      participants = normalizeParticipants(payload);
+
+      setConnection(
+        'ok',
+        participants.length + ' participantes conectados'
+      );
+
+      if (!drawing) renderIdle();
+
+    } catch (error) {
+      setConnection(
+        'err',
+        error.message.includes('PERMISSION_DENIED')
+          ? 'Sin permiso de lectura'
+          : 'Firebase desconectado'
+      );
+
+      console.error('[SUE Sorteos]', error);
+    }
+  }
+
+  // Pantalla inicial.
+  function renderIdle() {
+    if (participants.length) {
+      board.innerHTML =
+        '<div class="status">' +
+        participants.length +
+        ' participantes listos</div>';
+    } else {
+      board.innerHTML =
+        '<div class="status">Esperando participantes…</div>';
+    }
+  }
+
+  // Selección aleatoria.
+  function secureRandomIndex(max) {
+    if (max <= 1) return 0;
+
+    const range = 0x100000000;
+    const limit = Math.floor(range / max) * max;
+
+    const array = new Uint32Array(1);
+    let value;
+
+    do {
+      crypto.getRandomValues(array);
+      value = array[0];
+    } while (value >= limit);
+
+    return value % max;
+  }
+
+  // Mostrar nombres durante la ruleta.
+  function showRollingName(name) {
+    board.innerHTML =
+      '<div class="roulette-name"></div>';
+
+    board.firstElementChild.textContent = name;
+  }
+
+  // Mostrar ganador.
+  function showWinner(name) {
+    board.innerHTML = `
+      <div class="board-stack">
+        <div class="winner-label">
+          ✦ TENEMOS GANADOR ✦
+        </div>
+        <div class="winner-name"></div>
+      </div>
+    `;
+
+    board.querySelector('.winner-name').textContent = name;
+  }
+
+  const wait = ms =>
+    new Promise(resolve => setTimeout(resolve, ms));
+
+  // INICIAR SORTEO
+  async function startDraw() {
+    if (drawing) return;
+
+    if (!participants.length) {
+      board.innerHTML =
+        '<div class="status">Aún no hay participantes</div>';
+      return;
+    }
+
+    drawing = true;
+    hotspot.disabled = true;
+
+    const snapshot = [...participants];
+
+    const winner =
+      snapshot[secureRandomIndex(snapshot.length)];
+
+    const start = performance.now();
+
+    let interval = 55;
+
+    while (performance.now() - start < DRAW_MS) {
+      const candidate =
+        snapshot[secureRandomIndex(snapshot.length)];
+
+      showRollingName(candidate.name);
+
+      await wait(interval);
+
+      interval = Math.min(380, interval * 1.12);
+    }
+
+    showWinner(winner.name);
+
+    setConnection(
+      'ok',
+      'Ganador seleccionado · ' +
+      snapshot.length +
+      ' participantes'
+    );
+
+    drawing = false;
+    hotspot.disabled = false;
+
+    // El ganador todavía no se escribe en Firebase.
+  }
+
+  hotspot.addEventListener('click', startDraw);
+
+  // Sincronización periódica.
+  function startPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+
+    fetchParticipants();
+
+    pollTimer = setInterval(
+      fetchParticipants,
+      POLL_MS
+    );
+  }
+
+  // Configuración.
+  $('settingsButton').addEventListener('click', () => {
+    $('settingsModal').classList.add('open');
+  });
+
+  $('closeSettings').addEventListener('click', () => {
+    $('settingsModal').classList.remove('open');
+  });
+
+  $('saveSettings').addEventListener('click', () => {
+    dbUrl = $('dbUrl').value.trim() || DEFAULT_DB;
+    dbPath = $('dbPath').value.trim() || DEFAULT_PATH;
+    authToken = $('authToken').value.trim();
+
+    $('settingsModal').classList.remove('open');
+
+    startPolling();
+  });
+
+  $('settingsModal').addEventListener('click', e => {
+    if (e.target === $('settingsModal')) {
+      $('settingsModal').classList.remove('open');
+    }
+  });
+
+  // Audio.
+  $('soundButton').addEventListener('click', async () => {
+    video.muted = !video.muted;
+
+    $('soundButton').textContent =
+      video.muted ? 'Activar sonido' : 'Silenciar';
+
+    if (!video.paused) return;
+
+    try {
+      await video.play();
+    } catch (_) {}
+  });
+
+  startPolling();
+
+})();
+</script>
+
+</body>
+</html>
