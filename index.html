@@ -1,4 +1,5 @@
 
+
 <!doctype html>
 <html lang="es">
 <head>
@@ -32,23 +33,13 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
 .stage:hover .controls,.controls:focus-within{opacity:1}
 .small-btn{border:1px solid rgba(255,255,255,.3);background:rgba(15,5,25,.72);color:#fff;border-radius:999px;padding:7px 10px;font-size:12px;cursor:pointer;backdrop-filter:blur(8px)}
 .small-btn:hover{background:rgba(120,40,130,.85)}
-.connection{position:absolute;z-index:6;left:1.2%;top:1.5%;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(15,5,25,.65);font-size:11px;color:#f8dff6;backdrop-filter:blur(8px);pointer-events:none}
-.dot{width:7px;height:7px;border-radius:50%;background:#e5a84c;box-shadow:0 0 8px currentColor}
+.small-btn:disabled{opacity:.5;cursor:not-allowed}
+.connection{position:absolute;z-index:6;left:1.2%;top:1.5%;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(15,5,25,.65);font-size:11px;color:#f8dff6;backdrop-filter:blur(8px);pointer-events:none;max-width:65%;overflow:hidden}
+.dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#e5a84c;box-shadow:0 0 8px currentColor}
 .dot.ok{background:#57e6a1}.dot.err{background:#ff657c}
-.settings{position:fixed;z-index:20;inset:0;background:rgba(5,2,10,.78);display:none;place-items:center;padding:18px}
-.settings.open{display:grid}
-.panel{width:min(480px,100%);background:#1b1025;border:1px solid rgba(255,130,230,.35);border-radius:18px;padding:20px;box-shadow:0 20px 70px #0009}
-.panel h2{margin:0 0 8px;color:#ffb2eb;font-size:20px}
-.panel p{font-size:13px;color:#d8c6df;line-height:1.5}
-.panel label{display:block;font-size:12px;color:#f4d8ef;margin:13px 0 5px}
-.panel input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #68436f;background:#100918;color:#fff;font:inherit;font-size:13px}
-.panel-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
-.primary{border:0;border-radius:999px;background:linear-gradient(100deg,#d94bb7,#8f55e8);color:#fff;font-weight:800;padding:10px 16px;cursor:pointer}
-.secondary{border:1px solid #76517b;border-radius:999px;background:transparent;color:#fff;padding:10px 16px;cursor:pointer}
-.notice{font-size:11px!important;color:#c7afd0!important}
 @media(max-width:600px){
   .stage-wrap{width:100vw;height:100svh}
-  .controls{opacity:.9}
+  .controls{opacity:.9;gap:4px}
   .connection{font-size:9px;padding:5px 7px}
   .small-btn{font-size:10px;padding:6px 8px}
 }
@@ -65,7 +56,12 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
 
     <div class="connection" aria-live="polite">
       <span class="dot" id="connectionDot"></span>
-      <span id="connectionText">Conectando con Firebase…</span>
+      <span id="connectionText">Valentina desconectada</span>
+    </div>
+
+    <div class="controls">
+      <button class="small-btn" id="connectValentina" type="button">🔌 Conectar con Valentina</button>
+      <button class="small-btn" id="loadParticipants" type="button" disabled style="display:none">📥 Cargar</button>
     </div>
 
     <div class="board-overlay" aria-live="polite" aria-atomic="true">
@@ -75,46 +71,31 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
     </div>
 
     <button class="sue-hotspot" id="sueHotspot" type="button" aria-label="Iniciar sorteo" title="Iniciar sorteo"></button>
-
-    <div class="controls">
-      <button class="small-btn" id="settingsButton" type="button" title="Configuración">⚙</button>
-    </div>
   </section>
 </main>
-
-<div class="settings" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-  <div class="panel">
-    <h2 id="settingsTitle">Conexión del sorteo</h2>
-    <p>La página escucha los participantes que Valentina Browser guarda en Firebase Realtime Database.</p>
-    <label for="dbUrl">URL de Firebase Realtime Database</label>
-    <input id="dbUrl" value="https://valentina-music-default-rtdb.firebaseio.com" autocomplete="off">
-    <label for="dbPath">Ruta de participantes</label>
-    <input id="dbPath" value="rooms/main/raffle/current" autocomplete="off">
-    <label for="authToken">Token de autenticación (solo si las reglas lo requieren)</label>
-    <input id="authToken" type="password" placeholder="Déjalo vacío si la lectura es pública" autocomplete="off">
-    <p class="notice">El token solo se mantiene en esta pestaña y no se guarda. No lo compartas ni lo publiques. Si Firebase responde PERMISSION_DENIED, la página necesita el mismo método de autenticación que usa Valentina Browser.</p>
-    <div class="panel-actions">
-      <button class="secondary" id="closeSettings" type="button">Cerrar</button>
-      <button class="primary" id="saveSettings" type="button">Conectar</button>
-    </div>
-  </div>
-</div>
 
 <script>
 (() => {
   'use strict';
+
   const DEFAULT_DB = 'https://valentina-music-default-rtdb.firebaseio.com';
   const DEFAULT_PATH = 'rooms/main/raffle/current';
-  const POLL_MS = 2500;
   const DRAW_MS = 6500;
+
   const $ = id => document.getElementById(id);
   const video = $('backgroundVideo');
   const board = $('boardContent');
   const hotspot = $('sueHotspot');
   const dot = $('connectionDot');
   const connectionText = $('connectionText');
-  let dbUrl = DEFAULT_DB, dbPath = DEFAULT_PATH, authToken = '';
-  let participants = [], pollTimer = null, drawing = false;
+
+  let dbUrl = DEFAULT_DB;
+  let dbPath = DEFAULT_PATH;
+  let authToken = '';
+  let participants = [];
+  let drawing = false;
+  let valentinaConnected = false;
+  let participantsLoaded = false;
 
   // Ajusta el escenario a la proporción real del MP4; no lo estira.
   const stage = $('stage');
@@ -122,15 +103,19 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
 
   function fitStageToVideo() {
     if (!video.videoWidth || !video.videoHeight) return;
+
     const ratio = video.videoWidth / video.videoHeight;
     const maxW = window.innerWidth;
     const maxH = window.innerHeight;
+
     let width = Math.min(maxW, maxH * ratio);
     let height = width / ratio;
+
     if (height > maxH) {
       height = maxH;
       width = height * ratio;
     }
+
     stageWrap.style.width = width + 'px';
     stageWrap.style.height = height + 'px';
     stage.style.width = '100%';
@@ -145,6 +130,7 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
   // la animación. El sonido se activa en la primera interacción del usuario.
   video.muted = true;
   video.volume = 1;
+
   let audioUnlocked = false;
 
   async function startVideo() {
@@ -157,8 +143,10 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
 
   async function unlockAudio() {
     if (audioUnlocked) return;
+
     video.muted = false;
     video.volume = 1;
+
     try {
       await video.play();
       audioUnlocked = true;
@@ -180,11 +168,14 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
   video.addEventListener('pause', () => {
     if (!document.hidden) keepVideoPlaying();
   });
+
   video.addEventListener('ended', () => {
     video.currentTime = 0;
     keepVideoPlaying();
   });
+
   window.addEventListener('pageshow', keepVideoPlaying);
+
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) keepVideoPlaying();
   });
@@ -199,19 +190,28 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
 
   function normalizeParticipants(payload) {
     let raw = payload && payload.participants;
+
     if (!raw && Array.isArray(payload)) raw = payload;
+
     if (!raw && payload && typeof payload === 'object') {
       raw = Object.values(payload).filter(x => x && typeof x === 'object');
     }
+
     if (!Array.isArray(raw)) return [];
 
     const seen = new Set();
+
     return raw.map(item => {
       if (typeof item === 'string') {
-        return {name:item.trim(), key:item.trim().toLowerCase()};
+        return {
+          name: item.trim(),
+          key: item.trim().toLowerCase()
+        };
       }
+
       const name = String(item?.name || item?.username || item?.displayName || '').trim();
       const key = String(item?.username || name).trim().toLowerCase();
+
       return {name, key};
     }).filter(p => p.name && p.key && (
       seen.has(p.key) ? false : (seen.add(p.key), true)
@@ -221,33 +221,117 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
   function endpoint() {
     const clean = dbPath.replace(/^\/+|\/+$/g, '');
     let url = dbUrl.replace(/\/+$/,'') + '/' + clean + '.json';
-    if (authToken) url += '?auth=' + encodeURIComponent(authToken);
+
+    if (authToken) {
+      url += '?auth=' + encodeURIComponent(authToken);
+    }
+
     return url;
   }
 
   async function fetchParticipants() {
     try {
       const response = await fetch(endpoint(), {cache:'no-store'});
+
       if (response.status === 401 || response.status === 403) {
         throw new Error('PERMISSION_DENIED: Firebase no permite leer esta ruta.');
       }
-      if (!response.ok) throw new Error('Firebase respondió HTTP ' + response.status);
+
+      if (!response.ok) {
+        throw new Error('Firebase respondió HTTP ' + response.status);
+      }
 
       const payload = await response.json();
-      participants = normalizeParticipants(payload);
-      setConnection('ok', participants.length + ' participantes conectados');
-      if (!drawing) renderIdle();
+      const loaded = normalizeParticipants(payload);
+
+      if (!loaded.length) {
+        throw new Error('Firebase no contiene participantes. En Valentina pulsa «Enviar a Firebase» primero.');
+      }
+
+      participants = loaded;
+      participantsLoaded = true;
+
+      setConnection('ok', 'Lista cargada · ' + participants.length + ' participantes');
+      renderIdle();
+
+      return true;
+
     } catch (error) {
-      setConnection('err', error.message.includes('PERMISSION_DENIED')
-        ? 'Sin permiso de lectura'
-        : 'Firebase desconectado');
+      participantsLoaded = false;
+
+      setConnection(
+        'err',
+        error.message.includes('PERMISSION_DENIED')
+          ? 'Sin permiso de lectura en Firebase'
+          : error.message
+      );
+
+      console.error('[SUE Sorteos]', error);
+      return false;
+    }
+  }
+
+  async function connectValentina() {
+    const button = $('connectValentina');
+
+    button.disabled = true;
+    button.textContent = 'Conectando…';
+
+    setConnection('', 'Buscando a Valentina…');
+
+    try {
+      const url = dbUrl.replace(/\/+$/,'') +
+        '/rooms/main/pc/status.json' +
+        (authToken ? '?auth=' + encodeURIComponent(authToken) : '');
+
+      const response = await fetch(url, {cache:'no-store'});
+
+      if (response.status === 401 || response.status === 403) {
+        throw new Error('Firebase no permite consultar el estado de Valentina.');
+      }
+
+      if (!response.ok) {
+        throw new Error('No se pudo consultar Firebase (HTTP ' + response.status + ').');
+      }
+
+      const status = await response.json();
+      const lastSeen = Number(status?.lastSeen || 0);
+
+      const online =
+        status?.online === true &&
+        lastSeen > 0 &&
+        Date.now() - lastSeen < 45000;
+
+      if (!online) {
+        throw new Error('Valentina no aparece conectada. Abre Valentina y conecta Firebase desde el botón 📶.');
+      }
+
+      valentinaConnected = true;
+
+      setConnection('ok', 'Valentina conectada · lista pendiente de cargar');
+
+      button.textContent = '✅ Valentina conectada';
+      $('loadParticipants').style.display = 'inline-block';
+      $('loadParticipants').disabled = false;
+
+    } catch (error) {
+      valentinaConnected = false;
+
+      setConnection('err', error.message);
+
+      button.disabled = false;
+      button.textContent = '🔌 Conectar con Valentina';
+
+      $('loadParticipants').style.display = 'none';
+
       console.error('[SUE Sorteos]', error);
     }
   }
 
   function renderIdle() {
     if (participants.length) {
-      board.innerHTML = '<div class="status">' + participants.length + ' participantes listos</div>';
+      board.innerHTML =
+        '<div class="status">' + participants.length + ' participantes listos</div>';
     } else {
       board.innerHTML = '<div class="status">Esperando participantes…</div>';
     }
@@ -255,14 +339,18 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
 
   function secureRandomIndex(max) {
     if (max <= 1) return 0;
+
     const range = 0x100000000;
     const limit = Math.floor(range / max) * max;
     const array = new Uint32Array(1);
+
     let value;
+
     do {
       crypto.getRandomValues(array);
       value = array[0];
     } while (value >= limit);
+
     return value % max;
   }
 
@@ -272,7 +360,12 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
   }
 
   function showWinner(name) {
-    board.innerHTML = '<div class="board-stack"><div class="winner-label">✦ TENEMOS GANADOR ✦</div><div class="winner-name"></div></div>';
+    board.innerHTML =
+      '<div class="board-stack">' +
+        '<div class="winner-label">✦ TENEMOS GANADOR ✦</div>' +
+        '<div class="winner-name"></div>' +
+      '</div>';
+
     board.querySelector('.winner-name').textContent = name;
   }
 
@@ -280,29 +373,42 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
 
   async function startDraw() {
     if (drawing) return;
-    if (!participants.length) {
-      board.innerHTML = '<div class="status">Aún no hay participantes</div>';
+
+    if (!participantsLoaded || !participants.length) {
+      board.innerHTML =
+        '<div class="status">Primero conecta con Valentina y carga los participantes</div>';
       return;
     }
 
     drawing = true;
     hotspot.disabled = true;
+
     const snapshot = [...participants];
     const winner = snapshot[secureRandomIndex(snapshot.length)];
+
     const start = performance.now();
     let interval = 55;
 
     while (performance.now() - start < DRAW_MS) {
       const candidate = snapshot[secureRandomIndex(snapshot.length)];
+
       showRollingName(candidate.name);
+
       await wait(interval);
+
       interval = Math.min(380, interval * 1.12);
     }
 
     showWinner(winner.name);
-    setConnection('ok', 'Ganador seleccionado · ' + snapshot.length + ' participantes');
+
+    setConnection(
+      'ok',
+      'Ganador seleccionado · ' + snapshot.length + ' participantes'
+    );
+
     drawing = false;
     hotspot.disabled = false;
+
     // El ganador se muestra en pantalla; todavía no se escribe en Firebase.
   }
 
@@ -312,30 +418,24 @@ body{display:grid;place-items:center;min-height:100svh;overflow:hidden}
     startDraw();
   });
 
-  function startPolling() {
-    if (pollTimer) clearInterval(pollTimer);
-    fetchParticipants();
-    pollTimer = setInterval(fetchParticipants, POLL_MS);
-  }
+  $('connectValentina').addEventListener('click', connectValentina);
 
-  $('settingsButton').addEventListener('click', () => $('settingsModal').classList.add('open'));
-  $('closeSettings').addEventListener('click', () => $('settingsModal').classList.remove('open'));
+  $('loadParticipants').addEventListener('click', async () => {
+    if (!valentinaConnected) return;
 
-  $('saveSettings').addEventListener('click', () => {
-    dbUrl = $('dbUrl').value.trim() || DEFAULT_DB;
-    dbPath = $('dbPath').value.trim() || DEFAULT_PATH;
-    authToken = $('authToken').value.trim();
-    $('settingsModal').classList.remove('open');
-    startPolling();
+    const button = $('loadParticipants');
+
+    button.disabled = true;
+    button.textContent = 'Cargando…';
+
+    const ok = await fetchParticipants();
+
+    button.disabled = !ok;
+    button.textContent = ok ? '✅ Cargado' : '📥 Volver a cargar';
   });
 
-  $('settingsModal').addEventListener('click', e => {
-    if (e.target === $('settingsModal')) $('settingsModal').classList.remove('open');
-  });
-
-  startPolling();
+  renderIdle();
 })();
 </script>
 </body>
 </html>
-
